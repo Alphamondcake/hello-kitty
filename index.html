@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>헬로키티 파스텔 할 일 목록 🎀</title>
+
+    <!-- Google Fonts: 귀엽고 둥글둥글한 한글 폰트 (Jua & Noto Sans KR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tone.js CDN (귀여운 효과음 생성용 - 외부 오디오 파일 불필요) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <!-- Tailwind 커스텀 테마 설정 (파스텔 컬러, 폰트, 애니메이션) -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cute: ['"Jua"', '"Noto Sans KR"', 'sans-serif'],
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                    },
+                    colors: {
+                        kitty: {
+                            bg: '#FFF5F8',
+                            dot: '#FFD9E6',
+                            pink: '#FF85A2',
+                            pinkLight: '#FFE4EC',
+                            pinkSoft: '#FFC2D4',
+                            bow: '#FF5C8A',
+                            bowDark: '#E04472',
+                            cream: '#FFFDF7',
+                            yellow: '#FFE066',
+                            mint: '#D8F3DC',
+                            ink: '#5C3D46',
+                            muted: '#A6828D'
+                        }
+                    },
+                    keyframes: {
+                        wiggle: {
+                            '0%, 100%': { transform: 'rotate(-4deg) scale(1)' },
+                            '50%': { transform: 'rotate(4deg) scale(1.06)' },
+                        },
+                        pop: {
+                            '0%': { transform: 'scale(0.85)', opacity: '0' },
+                            '70%': { transform: 'scale(1.03)', opacity: '1' },
+                            '100%': { transform: 'scale(1)', opacity: '1' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-5px)' },
+                        }
+                    },
+                    animation: {
+                        wiggle: 'wiggle 0.45s ease-in-out',
+                        pop: 'pop 0.3s ease-out forwards',
+                        float: 'float 3s ease-in-out infinite',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-kitty-bg text-kitty-ink font-sans antialiased selection:bg-kitty-pinkSoft selection:text-kitty-ink overflow-x-hidden bg-[radial-gradient(#FFD6E5_2px,transparent_2px)] [background-size:24px_24px]">
+
+    <!-- 축하 효과용 전체 화면 캔버스 (클릭 방해 없음) -->
+    <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+    <!-- 메인 컨테이너 (데스크톱에서는 캘린더와 할 일 목록을 나란히 배치) -->
+    <main class="w-full max-w-5xl mx-auto px-4 py-6 sm:py-10 relative z-10">
+
+        <!-- 상단 유틸리티 바 (소리 켜기/끄기 & 이름 꾸미기) -->
+        <div class="flex items-center justify-between mb-3 px-1">
+            <span id="todayDate" class="inline-flex items-center gap-1.5 bg-white/90 backdrop-blur-sm border-2 border-kitty-pinkLight text-kitty-muted font-cute text-sm px-3.5 py-1.5 rounded-full shadow-sm">
+                🍓 오늘 날짜
+            </span>
+
+            <div class="flex items-center gap-2">
+                <button id="editNameBtn" type="button" aria-label="이름 바꾸기"
+                    class="inline-flex items-center gap-1 bg-white/90 hover:bg-kitty-pinkLight active:scale-95 transition border-2 border-kitty-pinkLight text-kitty-ink font-cute text-sm px-3 py-1.5 rounded-full shadow-sm cursor-pointer">
+                    <span>✏️</span>
+                    <span class="hidden sm:inline">이름 꾸미기</span>
+                </button>
+                <button id="soundToggleBtn" type="button" aria-label="소리 켜기 끄기"
+                    class="inline-flex items-center justify-center w-9 h-9 bg-white/90 hover:bg-kitty-pinkLight active:scale-95 transition border-2 border-kitty-pinkLight rounded-full shadow-sm text-base cursor-pointer"
+                    title="효과음 켜기/끄기">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- 메인 화이트 카드 -->
+        <section class="bg-white/95 backdrop-blur-md rounded-[2rem] border-4 border-kitty-pinkSoft shadow-[0_14px_35px_rgba(255,133,162,0.22)] p-5 sm:p-7 relative">
+
+            <!-- 상단 레이스 느낌 장식 점선 -->
+            <div class="w-full border-b-2 border-dashed border-kitty-pinkLight pb-5 mb-5">
+
+                <!-- 키티 캐릭터 + 말풍선 헤더 -->
+                <div class="flex flex-col items-center text-center">
+
+                    <!-- 말풍선 -->
+                    <div id="kittyBubble" class="mb-2 bg-kitty-pinkLight/80 text-kitty-ink font-cute text-sm sm:text-base px-4 py-1.5 rounded-full shadow-sm relative transition-all duration-300">
+                        오늘도 즐겁게 해볼까요? 🎀
+                        <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-kitty-pinkLight/80 rotate-45"></span>
+                    </div>
+
+                    <!-- 클릭 가능한 헬로키티 스타일 SVG 마스코트 -->
+                    <button id="kittyMascotBtn" type="button" aria-label="키티 인사하기"
+                        class="group focus:outline-none cursor-pointer transition-transform hover:scale-105 active:scale-95 my-1">
+                        <svg id="kittySvg" viewBox="0 0 180 145" class="w-32 h-24 sm:w-36 sm:h-28 drop-shadow-[0_4px_6px_rgba(255,133,162,0.3)] animate-float" xmlns="http://www.w3.org/2000/svg">
+                            <!-- 왼쪽 귀 -->
+                            <path d="M40 58 C34 25, 45 14, 72 34 Z" fill="#FFFFFF" stroke="#5C3D46" stroke-width="4.5" stroke-linejoin="round"/>
+                            <!-- 왼쪽 귀 안쪽 핑크 -->
+                            <path d="M46 49 C43 32, 49 26, 62 36 Z" fill="#FFE4EC"/>
+                            <!-- 오른쪽 귀 -->
+                            <path d="M140 58 C146 25, 135 14, 108 34 Z" fill="#FFFFFF" stroke="#5C3D46" stroke-width="4.5" stroke-linejoin="round"/>
+
+                            <!-- 얼굴 타원 -->
+                            <ellipse cx="90" cy="82" rx="60" ry="46" fill="#FFFFFF" stroke="#5C3D46" stroke-width="4.5"/>
+
+                            <!-- 발그레한 볼 -->
+                            <ellipse cx="52" cy="92" rx="10" ry="6" fill="#FFC2D4" opacity="0.8"/>
+                            <ellipse cx="128" cy="92" rx="10" ry="6" fill="#FFC2D4" opacity="0.8"/>
+
+                            <!-- 눈 (일반 상태) -->
+                            <g id="kittyEyesNormal">
+                                <ellipse cx="64" cy="82" rx="5.2" ry="6.5" fill="#5C3D46"/>
+                                <circle cx="62.5" cy="79.5" r="1.8" fill="#FFFFFF"/>
+                                <ellipse cx="116" cy="82" rx="5.2" ry="6.5" fill="#5C3D46"/>
+                                <circle cx="114.5" cy="79.5" r="1.8" fill="#FFFFFF"/>
+                            </g>
+
+                            <!-- 눈 (웃는 상태 - 기본 숨김) -->
+                            <g id="kittyEyesHappy" class="hidden">
+                                <path d="M56 83 Q64 74 72 83" fill="none" stroke="#5C3D46" stroke-width="4" stroke-linecap="round"/>
+                                <path d="M108 83 Q116 74 124 83" fill="none" stroke="#5C3D46" stroke-width="4" stroke-linecap="round"/>
+                            </g>
+
+                            <!-- 노란 코 -->
+                            <ellipse cx="90" cy="91" rx="7" ry="5" fill="#FFE066" stroke="#5C3D46" stroke-width="3"/>
+
+                            <!-- 왼쪽 수염 3개 -->
+                            <path d="M35 78 L14 74" stroke="#5C3D46" stroke-width="3.8" stroke-linecap="round"/>
+                            <path d="M33 88 L12 89" stroke="#5C3D46" stroke-width="3.8" stroke-linecap="round"/>
+                            <path d="M37 98 L17 104" stroke="#5C3D46" stroke-width="3.8" stroke-linecap="round"/>
+
+                            <!-- 오른쪽 수염 3개 -->
+                            <path d="M145 78 L166 74" stroke="#5C3D46" stroke-width="3.8" stroke-linecap="round"/>
+                            <path d="M147 88 L168 89" stroke="#5C3D46" stroke-width="3.8" stroke-linecap="round"/>
+                            <path d="M143 98 L163 104" stroke="#5C3D46" stroke-width="3.8" stroke-linecap="round"/>
+
+                            <!-- 시그니처 핑크/레드 리본 (오른쪽 귀 쪽) -->
+                            <g transform="translate(125, 42) rotate(22)">
+                                <!-- 왼쪽 리본 날개 -->
+                                <path d="M-4 0 C-22 -18, -32 10, -4 6 Z" fill="#FF5C8A" stroke="#5C3D46" stroke-width="3.8" stroke-linejoin="round"/>
+                                <!-- 오른쪽 리본 날개 -->
+                                <path d="M4 0 C22 -18, 32 10, 4 6 Z" fill="#FF5C8A" stroke="#5C3D46" stroke-width="3.8" stroke-linejoin="round"/>
+                                <!-- 리본 안쪽 작은 원 -->
+                                <circle cx="-11" cy="2" r="3" fill="#FF85A2"/>
+                                <circle cx="11" cy="2" r="3" fill="#FF85A2"/>
+                                <!-- 리본 가운데 매듭 -->
+                                <circle cx="0" cy="2" r="8" fill="#FF5C8A" stroke="#5C3D46" stroke-width="3.8"/>
+                                <circle cx="-2" cy="0" r="2.2" fill="#FFC2D4"/>
+                            </g>
+                        </svg>
+                    </button>
+
+                    <!-- 타이틀 -->
+                    <h1 class="font-cute text-2xl sm:text-3xl text-kitty-ink tracking-wide flex items-center justify-center gap-1.5 flex-wrap">
+                        <span id="ownerNameDisplay" class="text-kitty-bow">우리 공주님</span>의 캘린더 &amp; 할 일 목록
+                    </h1>
+                </div>
+            </div>
+
+            <!-- 메인 2단 반응형 레이아웃 (왼쪽: 캘린더 & 월간 계획 / 오른쪽: 선택한 날짜의 할 일) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- 왼쪽 영역: 헬로키티 파스텔 캘린더 + 이번 달/다음 달 계획 -->
+                <div class="lg:col-span-5 space-y-4">
+
+                    <!-- 파스텔 캘린더 박스 -->
+                    <div class="bg-kitty-bg/85 rounded-3xl border-2 border-kitty-pinkLight p-4 shadow-sm">
+                        <!-- 월 이동 헤더 -->
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <button id="prevMonthBtn" type="button" aria-label="이전 달"
+                                class="w-9 h-9 rounded-full bg-white hover:bg-kitty-pinkLight active:scale-90 border-2 border-kitty-pinkSoft text-kitty-ink font-cute flex items-center justify-center shadow-xs transition cursor-pointer">
+                                ◀
+                            </button>
+                            <h2 id="calendarMonthLabel" class="font-cute text-lg sm:text-xl text-kitty-ink tracking-wide">
+                                2026년 12월
+                            </h2>
+                            <button id="nextMonthBtn" type="button" aria-label="다음 달"
+                                class="w-9 h-9 rounded-full bg-white hover:bg-kitty-pinkLight active:scale-90 border-2 border-kitty-pinkSoft text-kitty-ink font-cute flex items-center justify-center shadow-xs transition cursor-pointer">
+                                ▶
+                            </button>
+                        </div>
+
+                        <!-- 빠른 이동 버튼 (이번 달 / 다음 달 / 오늘) -->
+                        <div class="flex items-center justify-center gap-1.5 mb-3 flex-wrap">
+                            <button id="thisMonthBtn" type="button"
+                                class="px-3 py-1 rounded-full bg-white hover:bg-kitty-pinkLight active:scale-95 border border-kitty-pinkSoft text-xs font-cute text-kitty-ink transition cursor-pointer">
+                                🌸 이번 달
+                            </button>
+                            <button id="nextMonthQuickBtn" type="button"
+                                class="px-3 py-1 rounded-full bg-white hover:bg-kitty-pinkLight active:scale-95 border border-kitty-pinkSoft text-xs font-cute text-kitty-ink transition cursor-pointer">
+                                ✨ 다음 달
+                            </button>
+                            <button id="jumpTodayBtn" type="button"
+                                class="px-3 py-1 rounded-full bg-kitty-pinkLight hover:bg-kitty-pinkSoft active:scale-95 border border-kitty-pinkSoft text-xs font-cute text-kitty-bow transition cursor-pointer">
+                                🎀 오늘로
+                            </button>
+                        </div>
+
+                        <!-- 요일 헤더 -->
+                        <div class="grid grid-cols-7 gap-1 text-center font-cute text-xs mb-1.5">
+                            <span class="text-kitty-bow py-1">일</span>
+                            <span class="text-kitty-muted py-1">월</span>
+                            <span class="text-kitty-muted py-1">화</span>
+                            <span class="text-kitty-muted py-1">수</span>
+                            <span class="text-kitty-muted py-1">목</span>
+                            <span class="text-kitty-muted py-1">금</span>
+                            <span class="text-sky-400 py-1">토</span>
+                        </div>
+
+                        <!-- 날짜 그리드 (자바스크립트로 렌더링) -->
+                        <div id="calendarGrid" class="grid grid-cols-7 gap-1">
+                            <!-- 날짜 버튼 생성 영역 -->
+                        </div>
+
+                        <!-- 캘린더 범례 -->
+                        <div class="mt-3 pt-2.5 border-t border-dashed border-kitty-pinkSoft/70 flex items-center justify-center gap-3 text-[11px] font-cute text-kitty-muted">
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-kitty-pink inline-block"></span> 할 일 있어요</span>
+                            <span class="inline-flex items-center gap-1"><span>🎀</span> 모두 완료!</span>
+                        </div>
+                    </div>
+
+                    <!-- 이달의 계획 (이번 달 / 다음 달 무엇을 할지 적는 공간) -->
+                    <div class="bg-kitty-cream rounded-3xl border-2 border-kitty-pinkLight p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h3 id="monthlyPlanTitle" class="font-cute text-base text-kitty-ink flex items-center gap-1.5">
+                                <span>🗓️</span> 12월에 하고 싶은 일
+                            </h3>
+                            <span id="monthlyPlanCount" class="text-xs font-cute bg-kitty-pinkLight text-kitty-bow px-2.5 py-0.5 rounded-full">
+                                0개
+                            </span>
+                        </div>
+
+                        <!-- 월간 계획 추가 폼 -->
+                        <form id="monthlyPlanForm" class="flex items-stretch gap-1.5 mb-3">
+                            <input id="monthlyPlanInput" type="text" maxlength="45" autocomplete="off"
+                                placeholder="이 달에 하고 싶은 일을 적어보세요 🌸"
+                                class="flex-1 min-w-0 bg-white border-2 border-kitty-pinkSoft focus:border-kitty-bow focus:outline-none rounded-xl px-3 py-2 text-xs sm:text-sm text-kitty-ink placeholder:text-kitty-muted/70 transition">
+                            <button type="submit"
+                                class="shrink-0 bg-kitty-pink hover:bg-kitty-bow active:scale-95 text-white font-cute text-xs sm:text-sm px-3.5 py-2 rounded-xl transition cursor-pointer">
+                                적기
+                            </button>
+                        </form>
+
+                        <!-- 월간 계획 리스트 -->
+                        <ul id="monthlyPlanList" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                            <!-- 자바스크립트로 월간 계획 렌더링 -->
+                        </ul>
+
+                        <!-- 월간 계획 빈 상태 -->
+                        <p id="monthlyPlanEmpty" class="hidden text-center text-xs text-kitty-muted py-3 font-cute">
+                            아직 이번 달 계획이 없어요! 재미있는 계획을 적어볼까요? ✨
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 오른쪽 영역: 선택한 날짜의 할 일 목록 -->
+                <div class="lg:col-span-7 min-w-0">
+
+                    <!-- 선택한 날짜 표시 배너 -->
+                    <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="selectedDateHeading" class="font-cute text-lg sm:text-xl text-kitty-ink flex items-center gap-1.5">
+                                📅 오늘의 할 일
+                            </span>
+                            <span id="selectedDateBadge" class="font-cute text-xs bg-kitty-bow text-white px-2.5 py-0.5 rounded-full">
+                                오늘
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 선택한 날짜의 리본 진행률 바 -->
+                    <div class="mb-4 bg-kitty-bg rounded-2xl p-3.5 border-2 border-kitty-pinkLight">
+                        <div class="flex items-center justify-between text-xs sm:text-sm font-cute mb-2">
+                            <span id="progressLabel" class="text-kitty-ink flex items-center gap-1">
+                                <span>🎀</span> 이날 모은 리본
+                            </span>
+                            <span id="progressText" class="text-kitty-bow font-bold">0 / 0 완료 (0%)</span>
+                        </div>
+                        <div class="w-full h-4 bg-white rounded-full overflow-hidden border border-kitty-pinkSoft p-0.5">
+                            <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-kitty-pinkSoft via-kitty-pink to-kitty-bow rounded-full transition-all duration-500 ease-out"></div>
+                        </div>
+                    </div>
+
+                    <!-- 할 일 추가 폼 -->
+                    <form id="todoForm" class="mb-5">
+                        <!-- 귀여운 스티커 선택 바 -->
+                        <div class="flex items-center gap-1.5 mb-2.5 overflow-x-auto pb-1">
+                            <span class="text-xs font-cute text-kitty-muted mr-1 shrink-0">스티커:</span>
+                            <div id="stickerPicker" class="flex items-center gap-1.5">
+                                <!-- 자바스크립트로 스티커 버튼 렌더링 -->
+                            </div>
+                        </div>
+
+                        <!-- 입력창 & 추가 버튼 -->
+                        <div class="flex items-stretch gap-2">
+                            <input id="todoInput" type="text" maxlength="60" autocomplete="off"
+                                placeholder="이 날의 할 일을 적어볼까요? ✏️"
+                                class="flex-1 min-w-0 bg-kitty-bg border-2 border-kitty-pinkSoft focus:border-kitty-bow focus:bg-white focus:outline-none rounded-2xl px-4 py-3 text-sm sm:text-base text-kitty-ink placeholder:text-kitty-muted/70 transition shadow-inner">
+                            <button type="submit"
+                                class="shrink-0 bg-kitty-bow hover:bg-kitty-bowDark active:scale-95 text-white font-cute text-base sm:text-lg px-5 py-3 rounded-2xl shadow-[0_4px_0_#D13866] active:shadow-none active:translate-y-1 transition flex items-center gap-1 cursor-pointer">
+                                <span>추가</span>
+                                <span class="text-sm">🎀</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- 필터 탭 (전체 / 할 일 / 완료) -->
+                    <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
+                        <div class="inline-flex bg-kitty-bg p-1 rounded-2xl border-2 border-kitty-pinkLight" role="tablist">
+                            <button type="button" data-filter="all"
+                                class="filter-btn px-3.5 py-1.5 rounded-xl font-cute text-sm transition cursor-pointer">
+                                전체 <span class="count-badge ml-0.5 text-xs"></span>
+                            </button>
+                            <button type="button" data-filter="active"
+                                class="filter-btn px-3.5 py-1.5 rounded-xl font-cute text-sm transition cursor-pointer">
+                                할 일 <span class="count-badge ml-0.5 text-xs"></span>
+                            </button>
+                            <button type="button" data-filter="completed"
+                                class="filter-btn px-3.5 py-1.5 rounded-xl font-cute text-sm transition cursor-pointer">
+                                완료! <span class="count-badge ml-0.5 text-xs"></span>
+                            </button>
+                        </div>
+
+                        <span class="text-[11px] sm:text-xs text-kitty-muted font-medium">
+                            ↕️ 버튼이나 드래그로 순서 이동!
+                        </span>
+                    </div>
+
+                    <!-- 모두 완료 축하 배너 (조건부 표시) -->
+                    <div id="allDoneBanner" class="hidden mb-4 bg-gradient-to-r from-kitty-pinkLight via-kitty-cream to-kitty-pinkLight border-2 border-kitty-pinkSoft rounded-2xl p-3.5 text-center animate-pop">
+                        <p class="font-cute text-base sm:text-lg text-kitty-bow">
+                            🎉 와아! 이날 할 일을 모두 끝냈어요! 달력에 🎀 도장이 찍혔어요! ✨
+                        </p>
+                    </div>
+
+                    <!-- 할 일 목록 리스트 -->
+                    <ul id="todoList" class="space-y-2.5 min-h-[120px]">
+                        <!-- 자바스크립트로 할 일 항목 렌더링 -->
+                    </ul>
+
+                    <!-- 목록이 비었을 때 안내 화면 -->
+                    <div id="emptyState" class="hidden py-10 px-4 text-center">
+                        <div class="text-5xl mb-3 animate-float">🧁</div>
+                        <p id="emptyStateTitle" class="font-cute text-lg text-kitty-ink mb-1">
+                            이날은 아직 할 일이 없어요!
+                        </p>
+                        <p id="emptyStateDesc" class="text-sm text-kitty-muted">
+                            위 칸에 하고 싶은 일을 예쁘게 적어보세요 🎀
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 카드 하단 버튼 영역 -->
+            <div class="mt-6 pt-4 border-t-2 border-dashed border-kitty-pinkLight flex items-center justify-between gap-2 flex-wrap">
+                <p class="text-xs font-cute text-kitty-muted flex items-center gap-1">
+                    <span>💝</span> 현정이를 위한 선물
+                </p>
+                <button id="clearCompletedBtn" type="button"
+                    class="hidden text-xs sm:text-sm font-cute text-kitty-bow hover:text-white bg-kitty-pinkLight hover:bg-kitty-bow px-3.5 py-1.5 rounded-full transition active:scale-95 cursor-pointer">
+                    완료한 일 비우기 🧹
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- 되돌리기 (Undo) 스낵바 토스트 -->
+    <div id="undoToast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-3 bg-kitty-ink text-white px-5 py-3 rounded-full shadow-xl font-cute text-sm sm:text-base">
+        <span id="toastMessage">할 일을 지웠어요!</span>
+        <button id="undoBtn" type="button" class="bg-kitty-pink hover:bg-kitty-bow text-white px-3 py-1 rounded-full text-xs sm:text-sm transition cursor-pointer">
+            되돌리기 ↩️
+        </button>
+    </div>
+
+    <!-- 이름 꾸미기 커스텀 모달 (alert/prompt 미사용) -->
+    <div id="nameModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-kitty-ink/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-[2rem] border-4 border-kitty-pinkSoft shadow-2xl w-full max-w-sm p-6 animate-pop">
+            <div class="text-center mb-4">
+                <div class="text-4xl mb-2">🎀</div>
+                <h2 class="font-cute text-xl text-kitty-ink">주인공 이름을 알려주세요!</h2>
+                <p class="text-xs text-kitty-muted mt-1">목록 맨 위에 예쁘게 표시돼요</p>
+            </div>
+            <form id="nameModalForm">
+                <input id="nameInput" type="text" maxlength="12" placeholder="예: 지우, 우리 공주님"
+                    class="w-full bg-kitty-bg border-2 border-kitty-pinkSoft focus:border-kitty-bow focus:bg-white focus:outline-none rounded-2xl px-4 py-3 text-center font-cute text-lg text-kitty-ink mb-4">
+                <div class="flex gap-2">
+                    <button id="cancelNameBtn" type="button"
+                        class="flex-1 bg-kitty-pinkLight hover:bg-kitty-pinkSoft text-kitty-ink font-cute py-2.5 rounded-2xl transition cursor-pointer">
+                        취소
+                    </button>
+                    <button type="submit"
+                        class="flex-1 bg-kitty-bow hover:bg-kitty-bowDark text-white font-cute py-2.5 rounded-2xl shadow-sm transition cursor-pointer">
+                        저장하기 💝
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 완료한 일 일괄 삭제 확인 모달 (confirm 미사용) -->
+    <div id="clearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-kitty-ink/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-[2rem] border-4 border-kitty-pinkSoft shadow-2xl w-full max-w-sm p-6 animate-pop text-center">
+            <div class="text-4xl mb-2">🧹</div>
+            <h2 class="font-cute text-xl text-kitty-ink mb-2">완료한 일을 정리할까요?</h2>
+            <p class="text-sm text-kitty-muted mb-5">선택한 날짜에서 체크가 끝난 할 일들이 깨끗하게 비워져요!</p>
+            <div class="flex gap-2">
+                <button id="cancelClearBtn" type="button"
+                    class="flex-1 bg-kitty-pinkLight hover:bg-kitty-pinkSoft text-kitty-ink font-cute py-2.5 rounded-2xl transition cursor-pointer">
+                    아니요
+                </button>
+                <button id="confirmClearBtn" type="button"
+                    class="flex-1 bg-kitty-bow hover:bg-kitty-bowDark text-white font-cute py-2.5 rounded-2xl shadow-sm transition cursor-pointer">
+                    네, 정리할래요! ✨
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 헬로키티 파스텔 할 일 목록 웹 앱
+         * - 할 일 추가, 체크, 위/아래 버튼 & 드래그 이동, 삭제(되돌리기 지원)
+         * - localStorage 자동 저장
+         * - Tone.js 귀여운 효과음 및 캔버스 축하 파티클 효과
+         */
+
+        // ==========================================
+        // 1. 상수 및 앱 상태 정의
+        // ==========================================
+        const STORAGE_KEYS = {
+            TODOS: 'kitty_pastel_todos_v1',
+            MONTHLY_PLANS: 'kitty_pastel_monthly_plans_v1',
+            OWNER: 'kitty_pastel_owner_v1',
+            SOUND: 'kitty_pastel_sound_v1'
+        };
+
+        /**
+         * 로컬 시간대 기준 날짜 키('YYYY-MM-DD') 반환
+         */
+        function formatDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        /**
+         * 월 키('YYYY-MM') 반환 (monthIndex: 0~11)
+         */
+        function formatMonthKey(year, monthIndex) {
+            return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+        }
+
+        /**
+         * 'YYYY-MM-DD' 문자열을 Date 객체로 변환
+         */
+        function parseDateKey(dateKey) {
+            const [y, m, d] = dateKey.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        const TODAY_DATE = new Date();
+        const TODAY_KEY = formatDateKey(TODAY_DATE);
+
+        // 할 일에 붙일 수 있는 귀여운 스티커 목록
+        const STICKERS = ['🎀', '🍓', '📚', '🎨', '🎹', '🧸', '🪥', '⭐'];
+
+        // 키티 마스코트 응원 말풍선 메시지
+        const KITTY_MESSAGES = {
+            greeting: [
+                '오늘도 즐겁게 해볼까요? 🎀',
+                '우리 공주님, 파이팅이에요! 🍓',
+                '하나씩 천천히 해봐요 ✨',
+                '리본을 모아볼까요? 💝',
+                '키티가 항상 응원해요! 🌸'
+            ],
+            added: [
+                '멋진 목표가 생겼어요! ✏️',
+                '새로운 할 일 추가 완료! 🎀',
+                '꼭 해낼 수 있을 거예요! ⭐'
+            ],
+            checked: [
+                '우와~ 정말 잘했어요! 🎉',
+                '대단해요! 리본 하나 획득! 🎀',
+                '최고예요! 짝짝짝! 👏',
+                '너무 기특해요! 🍓✨'
+            ],
+            allDone: [
+                '모두 완료! 오늘의 챔피언이에요! 👑🎀',
+                '와아! 전부 다 해냈어요! 너무 멋져요! ✨'
+            ]
+        };
+
+        // 처음 방문했을 때 예쁘게 보여줄 기본 예시 할 일
+        const DEFAULT_TODOS = [
+            { id: 'sample-1', date: TODAY_KEY, text: '아침 먹고 치카치카 양치하기', completed: true, sticker: '🪥' },
+            { id: 'sample-2', date: TODAY_KEY, text: '재미있는 그림책 1권 읽기', completed: false, sticker: '📚' },
+            { id: 'sample-3', date: TODAY_KEY, text: '장난감 제자리에 예쁘게 정리하기', completed: false, sticker: '🧸' }
+        ];
+
+        // 앱 전역 상태
+        let state = {
+            todos: [],
+            monthlyPlans: {}, // { 'YYYY-MM': [{ id, text, completed }] }
+            selectedDate: TODAY_KEY,
+            viewYear: TODAY_DATE.getFullYear(),
+            viewMonth: TODAY_DATE.getMonth(), // 0~11
+            filter: 'all', // 'all' | 'active' | 'completed'
+            selectedSticker: '🎀',
+            ownerName: '우리 공주님',
+            soundEnabled: true,
+            draggedId: null,
+            lastDeleted: null,
+            toastTimer: null
+        };
+
+        // ==========================================
+        // 2. DOM 요소 참조
+        // ==========================================
+        const dom = {
+            todayDate: document.getElementById('todayDate'),
+            ownerNameDisplay: document.getElementById('ownerNameDisplay'),
+            kittyMascotBtn: document.getElementById('kittyMascotBtn'),
+            kittySvg: document.getElementById('kittySvg'),
+            kittyEyesNormal: document.getElementById('kittyEyesNormal'),
+            kittyEyesHappy: document.getElementById('kittyEyesHappy'),
+            kittyBubble: document.getElementById('kittyBubble'),
+            // 캘린더 & 월간 계획 DOM
+            prevMonthBtn: document.getElementById('prevMonthBtn'),
+            nextMonthBtn: document.getElementById('nextMonthBtn'),
+            thisMonthBtn: document.getElementById('thisMonthBtn'),
+            nextMonthQuickBtn: document.getElementById('nextMonthQuickBtn'),
+            jumpTodayBtn: document.getElementById('jumpTodayBtn'),
+            calendarMonthLabel: document.getElementById('calendarMonthLabel'),
+            calendarGrid: document.getElementById('calendarGrid'),
+            monthlyPlanTitle: document.getElementById('monthlyPlanTitle'),
+            monthlyPlanCount: document.getElementById('monthlyPlanCount'),
+            monthlyPlanForm: document.getElementById('monthlyPlanForm'),
+            monthlyPlanInput: document.getElementById('monthlyPlanInput'),
+            monthlyPlanList: document.getElementById('monthlyPlanList'),
+            monthlyPlanEmpty: document.getElementById('monthlyPlanEmpty'),
+            selectedDateHeading: document.getElementById('selectedDateHeading'),
+            selectedDateBadge: document.getElementById('selectedDateBadge'),
+            progressLabel: document.getElementById('progressLabel'),
+            // 할 일 DOM
+            progressText: document.getElementById('progressText'),
+            progressBar: document.getElementById('progressBar'),
+            todoForm: document.getElementById('todoForm'),
+            todoInput: document.getElementById('todoInput'),
+            stickerPicker: document.getElementById('stickerPicker'),
+            todoList: document.getElementById('todoList'),
+            emptyState: document.getElementById('emptyState'),
+            emptyStateTitle: document.getElementById('emptyStateTitle'),
+            emptyStateDesc: document.getElementById('emptyStateDesc'),
+            allDoneBanner: document.getElementById('allDoneBanner'),
+            clearCompletedBtn: document.getElementById('clearCompletedBtn'),
+            soundToggleBtn: document.getElementById('soundToggleBtn'),
+            editNameBtn: document.getElementById('editNameBtn'),
+            filterBtns: document.querySelectorAll('.filter-btn'),
+            // 토스트 & 모달
+            undoToast: document.getElementById('undoToast'),
+            toastMessage: document.getElementById('toastMessage'),
+            undoBtn: document.getElementById('undoBtn'),
+            nameModal: document.getElementById('nameModal'),
+            nameModalForm: document.getElementById('nameModalForm'),
+            nameInput: document.getElementById('nameInput'),
+            cancelNameBtn: document.getElementById('cancelNameBtn'),
+            clearModal: document.getElementById('clearModal'),
+            cancelClearBtn: document.getElementById('cancelClearBtn'),
+            confirmClearBtn: document.getElementById('confirmClearBtn'),
+            // 축하 캔버스
+            confettiCanvas: document.getElementById('confettiCanvas')
+        };
+
+        // ==========================================
+        // 3. Tone.js 귀여운 효과음 시스템
+        // ==========================================
+        let synth = null;
+
+        /**
+         * Tone.js 신디사이저 초기화 (사용자 클릭 시 자동 활성화)
+         */
+        function getSynth() {
+            if (typeof Tone === 'undefined') return null;
+            if (!synth) {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.4 }
+                }).toDestination();
+                synth.volume.value = -10;
+            }
+            return synth;
+        }
+
+        /**
+         * 상황별 파스텔 감성 효과음 재생
+         * @param {'add'|'check'|'uncheck'|'move'|'delete'|'celebrate'|'kitty'} type
+         */
+        async function playSound(type) {
+            if (!state.soundEnabled) return;
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') {
+                    await Tone.start();
+                }
+                const s = getSynth();
+                if (!s) return;
+
+                const now = Tone.now();
+                switch (type) {
+                    case 'add':
+                        s.triggerAttackRelease('C5', '16n', now);
+                        s.triggerAttackRelease('G5', '16n', now + 0.07);
+                        break;
+                    case 'check':
+                        s.triggerAttackRelease('E5', '16n', now);
+                        s.triggerAttackRelease('G5', '16n', now + 0.06);
+                        s.triggerAttackRelease('C6', '8n', now + 0.12);
+                        break;
+                    case 'uncheck':
+                        s.triggerAttackRelease('E5', '16n', now);
+                        s.triggerAttackRelease('C5', '16n', now + 0.06);
+                        break;
+                    case 'move':
+                        s.triggerAttackRelease('A5', '32n', now);
+                        break;
+                    case 'delete':
+                        s.triggerAttackRelease('G4', '16n', now);
+                        s.triggerAttackRelease('D4', '16n', now + 0.06);
+                        break;
+                    case 'kitty':
+                        s.triggerAttackRelease('F5', '16n', now);
+                        s.triggerAttackRelease('A5', '16n', now + 0.08);
+                        break;
+                    case 'celebrate':
+                        // 모두 완료했을 때 팡파레 멜로디
+                        ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((note, idx) => {
+                            s.triggerAttackRelease(note, '8n', now + idx * 0.09);
+                        });
+                        break;
+                }
+            } catch (err) {
+                // 오디오 정책 등으로 재생 불가 시 조용히 무시
+                console.warn('Audio playback skipped:', err);
+            }
+        }
+
+        // ==========================================
+        // 4. 로컬 스토리지 저장 및 불러오기
+        // ==========================================
+        function loadFromStorage() {
+            try {
+                const savedTodos = localStorage.getItem(STORAGE_KEYS.TODOS);
+                if (savedTodos !== null) {
+                    const parsed = JSON.parse(savedTodos);
+                    if (Array.isArray(parsed)) {
+                        // 기존에 날짜 정보가 없는 할 일은 오늘 날짜로 자동 연결
+                        state.todos = parsed.map((item) => ({
+                            ...item,
+                            date: item.date || TODAY_KEY
+                        }));
+                    } else {
+                        state.todos = [...DEFAULT_TODOS];
+                    }
+                } else {
+                    state.todos = [...DEFAULT_TODOS];
+                }
+
+                const savedMonthly = localStorage.getItem(STORAGE_KEYS.MONTHLY_PLANS);
+                if (savedMonthly !== null) {
+                    const parsedMonthly = JSON.parse(savedMonthly);
+                    state.monthlyPlans = parsedMonthly && typeof parsedMonthly === 'object' ? parsedMonthly : {};
+                } else {
+                    // 첫 방문 시 이번 달과 다음 달 예시 계획 1개씩 제공
+                    const thisMonthKey = formatMonthKey(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth());
+                    const nextMonthDate = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth() + 1, 1);
+                    const nextMonthKey = formatMonthKey(nextMonthDate.getFullYear(), nextMonthDate.getMonth());
+                    state.monthlyPlans = {
+                        [thisMonthKey]: [
+                            { id: 'mp-sample-1', text: '매일매일 리본 모으기 도전! 🎀', completed: false }
+                        ],
+                        [nextMonthKey]: [
+                            { id: 'mp-sample-2', text: '다음 달에도 즐거운 추억 만들기 🌸', completed: false }
+                        ]
+                    };
+                }
+
+                const savedOwner = localStorage.getItem(STORAGE_KEYS.OWNER);
+                if (savedOwner && savedOwner.trim()) {
+                    state.ownerName = savedOwner.trim();
+                }
+
+                const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND);
+                if (savedSound !== null) {
+                    state.soundEnabled = savedSound === 'true';
+                }
+            } catch (error) {
+                console.error('저장된 데이터를 불러오는 중 오류가 발생했습니다:', error);
+                state.todos = [...DEFAULT_TODOS];
+                state.monthlyPlans = {};
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.TODOS, JSON.stringify(state.todos));
+                localStorage.setItem(STORAGE_KEYS.MONTHLY_PLANS, JSON.stringify(state.monthlyPlans));
+                localStorage.setItem(STORAGE_KEYS.OWNER, state.ownerName);
+                localStorage.setItem(STORAGE_KEYS.SOUND, String(state.soundEnabled));
+            } catch (error) {
+                console.error('데이터 저장 중 오류가 발생했습니다:', error);
+            }
+        }
+
+        // ==========================================
+        // 5. 축하 컨페티 캔버스 애니메이션
+        // ==========================================
+        const confettiCtx = dom.confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        /**
+         * 캔버스 크기를 현재 화면에 맞게 반응형으로 조정
+         */
+        function resizeConfettiCanvas() {
+            dom.confettiCanvas.width = window.innerWidth;
+            dom.confettiCanvas.height = window.innerHeight;
+        }
+
+        /**
+         * 파스텔 톤 하트 & 리본 색종이 팡! 터뜨리기
+         */
+        function launchConfetti() {
+            resizeConfettiCanvas();
+            const colors = ['#FF5C8A', '#FF85A2', '#FFC2D4', '#FFE066', '#A0E7E5', '#B4F8C8'];
+            const shapes = ['🎀', '💖', '⭐', '🌸', 'dot'];
+
+            for (let i = 0; i < 65; i++) {
+                confettiParticles.push({
+                    x: window.innerWidth * (0.2 + Math.random() * 0.6),
+                    y: window.innerHeight * 0.35,
+                    vx: (Math.random() - 0.5) * 11,
+                    vy: -Math.random() * 11 - 4,
+                    gravity: 0.25,
+                    size: Math.random() * 10 + 10,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    shape: shapes[Math.floor(Math.random() * shapes.length)],
+                    rotation: Math.random() * Math.PI * 2,
+                    rotationSpeed: (Math.random() - 0.5) * 0.15,
+                    alpha: 1
+                });
+            }
+
+            if (!confettiAnimId) {
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, dom.confettiCanvas.width, dom.confettiCanvas.height);
+
+            confettiParticles.forEach((p) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += p.gravity;
+                p.rotation += p.rotationSpeed;
+                p.alpha -= 0.008;
+
+                confettiCtx.save();
+                confettiCtx.globalAlpha = Math.max(0, p.alpha);
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate(p.rotation);
+
+                if (p.shape === 'dot') {
+                    confettiCtx.fillStyle = p.color;
+                    confettiCtx.beginPath();
+                    confettiCtx.arc(0, 0, p.size * 0.35, 0, Math.PI * 2);
+                    confettiCtx.fill();
+                } else {
+                    confettiCtx.font = `${p.size}px sans-serif`;
+                    confettiCtx.textAlign = 'center';
+                    confettiCtx.textBaseline = 'middle';
+                    confettiCtx.fillText(p.shape, 0, 0);
+                }
+                confettiCtx.restore();
+            });
+
+            confettiParticles = confettiParticles.filter(
+                (p) => p.alpha > 0 && p.y < dom.confettiCanvas.height + 40
+            );
+
+            if (confettiParticles.length > 0) {
+                confettiAnimId = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiAnimId = null;
+                confettiCtx.clearRect(0, 0, dom.confettiCanvas.width, dom.confettiCanvas.height);
+            }
+        }
+
+        // ==========================================
+        // 6. 키티 인터랙션 & 유틸리티 함수
+        // ==========================================
+        let happyEyeTimeout = null;
+
+        /**
+         * 키티 말풍선 변경 및 웃는 표정 애니메이션
+         */
+        function cheerKitty(category = 'greeting', smile = true) {
+            const list = KITTY_MESSAGES[category] || KITTY_MESSAGES.greeting;
+            const randomMsg = list[Math.floor(Math.random() * list.length)];
+
+            // 말풍선 텍스트 업데이트 (화살표 꼬리 유지)
+            dom.kittyBubble.innerHTML = `${randomMsg}<span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-kitty-pinkLight/80 rotate-45"></span>`;
+
+            // 흔들림 애니메이션 트리거
+            dom.kittySvg.classList.remove('animate-wiggle');
+            void dom.kittySvg.offsetWidth;
+            dom.kittySvg.classList.add('animate-wiggle');
+
+            if (smile) {
+                dom.kittyEyesNormal.classList.add('hidden');
+                dom.kittyEyesHappy.classList.remove('hidden');
+
+                clearTimeout(happyEyeTimeout);
+                happyEyeTimeout = setTimeout(() => {
+                    dom.kittyEyesHappy.classList.add('hidden');
+                    dom.kittyEyesNormal.classList.remove('hidden');
+                }, 1400);
+            }
+        }
+
+        /**
+         * 오늘 날짜를 귀여운 한국어 형식으로 표시
+         */
+        function renderTodayDate() {
+            const now = new Date();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const month = now.getMonth() + 1;
+            const date = now.getDate();
+            const day = days[now.getDay()];
+            dom.todayDate.textContent = `🍓 ${month}월 ${date}일 (${day})`;
+        }
+
+        /**
+         * 하단 되돌리기 토스트 표시
+         */
+        function showUndoToast(message) {
+            clearTimeout(state.toastTimer);
+            dom.toastMessage.textContent = message;
+            dom.undoToast.classList.remove('hidden');
+            dom.undoToast.classList.add('flex');
+
+            state.toastTimer = setTimeout(() => {
+                hideUndoToast();
+            }, 4500);
+        }
+
+        function hideUndoToast() {
+            dom.undoToast.classList.add('hidden');
+            dom.undoToast.classList.remove('flex');
+        }
+
+        /**
+         * 고유 ID 생성기
+         */
+        function generateId() {
+            return 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        }
+
+        // ==========================================
+        // 7. 핵심 할 일 로직 (추가 / 체크 / 이동 / 삭제)
+        // ==========================================
+
+        /**
+         * 선택한 날짜의 전체 할 일 배열 반환
+         */
+        function getTodosForDate(dateKey) {
+            return state.todos.filter((t) => t.date === dateKey);
+        }
+
+        /**
+         * 새로운 할 일 추가 (현재 선택된 날짜에 기록)
+         */
+        function addTodo(text) {
+            const trimmed = text.trim();
+            if (!trimmed) {
+                // 빈 입력일 때 키티가 부드럽게 안내
+                cheerKitty('greeting', false);
+                dom.todoInput.focus();
+                return;
+            }
+
+            const newTodo = {
+                id: generateId(),
+                date: state.selectedDate,
+                text: trimmed,
+                completed: false,
+                sticker: state.selectedSticker
+            };
+
+            state.todos.unshift(newTodo);
+            // 완료 탭을 보고 있었다면 전체 탭으로 자동 전환해 추가된 항목을 바로 보여줌
+            if (state.filter === 'completed') {
+                state.filter = 'all';
+            }
+
+            saveToStorage();
+            renderAll();
+            playSound('add');
+            cheerKitty('added', true);
+        }
+
+        /**
+         * 할 일 완료 체크 토글
+         */
+        function toggleTodo(id) {
+            const target = state.todos.find((t) => t.id === id);
+            if (!target) return;
+
+            target.completed = !target.completed;
+            saveToStorage();
+            renderAll();
+
+            if (target.completed) {
+                const dayTodos = getTodosForDate(target.date);
+                const allCompleted = dayTodos.length > 0 && dayTodos.every((t) => t.completed);
+                if (allCompleted) {
+                    playSound('celebrate');
+                    cheerKitty('allDone', true);
+                    launchConfetti();
+                } else {
+                    playSound('check');
+                    cheerKitty('checked', true);
+                }
+            } else {
+                playSound('uncheck');
+            }
+        }
+
+        /**
+         * 현재 선택된 날짜와 필터에 맞는 할 일 배열 반환
+         */
+        function getFilteredTodos() {
+            const dayTodos = getTodosForDate(state.selectedDate);
+            if (state.filter === 'active') return dayTodos.filter((t) => !t.completed);
+            if (state.filter === 'completed') return dayTodos.filter((t) => t.completed);
+            return dayTodos;
+        }
+
+        /**
+         * 위/아래 버튼으로 할 일 순서 이동 (모바일/태블릿 친화적)
+         * @param {string} id - 이동할 할 일 ID
+         * @param {number} direction - -1(위로) 또는 1(아래로)
+         */
+        function moveTodoStep(id, direction) {
+            const visibleTodos = getFilteredTodos();
+            const currentVisibleIdx = visibleTodos.findIndex((t) => t.id === id);
+            const targetVisibleIdx = currentVisibleIdx + direction;
+
+            if (currentVisibleIdx === -1 || targetVisibleIdx < 0 || targetVisibleIdx >= visibleTodos.length) {
+                return;
+            }
+
+            const targetId = visibleTodos[targetVisibleIdx].id;
+            const indexA = state.todos.findIndex((t) => t.id === id);
+            const indexB = state.todos.findIndex((t) => t.id === targetId);
+            if (indexA === -1 || indexB === -1) return;
+
+            // 전체 배열에서 두 항목의 위치를 서로 교환
+            [state.todos[indexA], state.todos[indexB]] = [state.todos[indexB], state.todos[indexA]];
+            saveToStorage();
+            renderAll();
+            playSound('move');
+        }
+
+        /**
+         * 드래그 앤 드롭으로 할 일 순서 변경 (PC/데스크톱)
+         */
+        function reorderByDrag(sourceId, targetId) {
+            if (!sourceId || !targetId || sourceId === targetId) return;
+
+            const sourceIdx = state.todos.findIndex((t) => t.id === sourceId);
+            const targetIdx = state.todos.findIndex((t) => t.id === targetId);
+            if (sourceIdx === -1 || targetIdx === -1) return;
+
+            const [movedItem] = state.todos.splice(sourceIdx, 1);
+            state.todos.splice(targetIdx, 0, movedItem);
+
+            saveToStorage();
+            renderAll();
+            playSound('move');
+        }
+
+        /**
+         * 할 일 삭제 (되돌리기 지원)
+         */
+        function deleteTodo(id) {
+            const index = state.todos.findIndex((t) => t.id === id);
+            if (index === -1) return;
+
+            const [removed] = state.todos.splice(index, 1);
+            state.lastDeleted = { item: removed, index };
+
+            saveToStorage();
+            renderAll();
+            playSound('delete');
+
+            const shortText = removed.text.length > 14 ? `${removed.text.slice(0, 14)}...` : removed.text;
+            showUndoToast(`"${shortText}" 삭제했어요!`);
+        }
+
+        /**
+         * 방금 삭제한 할 일 되돌리기
+         */
+        function undoDelete() {
+            if (!state.lastDeleted) return;
+
+            const { item, index } = state.lastDeleted;
+            const safeIndex = Math.min(index, state.todos.length);
+            state.todos.splice(safeIndex, 0, item);
+            state.lastDeleted = null;
+
+            hideUndoToast();
+            saveToStorage();
+            renderAll();
+            playSound('add');
+        }
+
+        // ==========================================
+        // 7-1. 캘린더 & 월간 계획 로직
+        // ==========================================
+
+        /**
+         * 캘린더 월 변경 (offset: -1 또는 +1)
+         */
+        function changeCalendarMonth(offset) {
+            const next = new Date(state.viewYear, state.viewMonth + offset, 1);
+            state.viewYear = next.getFullYear();
+            state.viewMonth = next.getMonth();
+            renderCalendar();
+            renderMonthlyPlans();
+            playSound('move');
+        }
+
+        /**
+         * 특정 날짜 선택
+         */
+        function selectDate(dateKey) {
+            state.selectedDate = dateKey;
+            const d = parseDateKey(dateKey);
+            state.viewYear = d.getFullYear();
+            state.viewMonth = d.getMonth();
+            renderAll();
+            playSound('move');
+        }
+
+        /**
+         * 현재 보고 있는 달의 월간 계획 추가
+         */
+        function addMonthlyPlan(text) {
+            const trimmed = text.trim();
+            if (!trimmed) {
+                dom.monthlyPlanInput.focus();
+                return;
+            }
+            const monthKey = formatMonthKey(state.viewYear, state.viewMonth);
+            if (!state.monthlyPlans[monthKey]) {
+                state.monthlyPlans[monthKey] = [];
+            }
+            state.monthlyPlans[monthKey].unshift({
+                id: 'mp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                text: trimmed,
+                completed: false
+            });
+            saveToStorage();
+            renderMonthlyPlans();
+            playSound('add');
+            cheerKitty('added', true);
+        }
+
+        /**
+         * 월간 계획 완료 체크 토글
+         */
+        function toggleMonthlyPlan(planId) {
+            const monthKey = formatMonthKey(state.viewYear, state.viewMonth);
+            const list = state.monthlyPlans[monthKey] || [];
+            const target = list.find((p) => p.id === planId);
+            if (!target) return;
+
+            target.completed = !target.completed;
+            saveToStorage();
+            renderMonthlyPlans();
+            if (target.completed) {
+                playSound('check');
+                cheerKitty('checked', true);
+            } else {
+                playSound('uncheck');
+            }
+        }
+
+        /**
+         * 월간 계획 삭제
+         */
+        function deleteMonthlyPlan(planId) {
+            const monthKey = formatMonthKey(state.viewYear, state.viewMonth);
+            if (!state.monthlyPlans[monthKey]) return;
+            state.monthlyPlans[monthKey] = state.monthlyPlans[monthKey].filter((p) => p.id !== planId);
+            saveToStorage();
+            renderMonthlyPlans();
+            playSound('delete');
+        }
+
+        // ==========================================
+        // 8. UI 렌더링 함수들
+        // ==========================================
+
+        /**
+         * 스티커 선택 버튼 바 렌더링
+         */
+        function renderStickerPicker() {
+            dom.stickerPicker.innerHTML = '';
+
+            STICKERS.forEach((sticker) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('aria-label', `${sticker} 스티커 선택`);
+                btn.textContent = sticker;
+
+                const isSelected = state.selectedSticker === sticker;
+                btn.className = isSelected
+                    ? 'w-9 h-9 shrink-0 rounded-xl bg-kitty-pinkLight border-2 border-kitty-bow text-lg flex items-center justify-center shadow-sm scale-105 transition cursor-pointer'
+                    : 'w-9 h-9 shrink-0 rounded-xl bg-kitty-bg hover:bg-kitty-pinkLight/70 border-2 border-transparent text-lg flex items-center justify-center transition active:scale-95 cursor-pointer';
+
+                btn.addEventListener('click', () => {
+                    state.selectedSticker = sticker;
+                    renderStickerPicker();
+                    playSound('move');
+                });
+
+                dom.stickerPicker.appendChild(btn);
+            });
+        }
+
+        /**
+         * 파스텔 캘린더 그리드 렌더링
+         */
+        function renderCalendar() {
+            const year = state.viewYear;
+            const month = state.viewMonth; // 0~11
+            dom.calendarMonthLabel.textContent = `${year}년 ${month + 1}월`;
+
+            // 빠른 이동 버튼 강조 상태 업데이트
+            const isThisMonth = year === TODAY_DATE.getFullYear() && month === TODAY_DATE.getMonth();
+            const nextM = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth() + 1, 1);
+            const isNextMonth = year === nextM.getFullYear() && month === nextM.getMonth();
+
+            dom.thisMonthBtn.className = isThisMonth
+                ? 'px-3 py-1 rounded-full bg-kitty-bow text-white border border-kitty-bow text-xs font-cute shadow-xs transition cursor-pointer'
+                : 'px-3 py-1 rounded-full bg-white hover:bg-kitty-pinkLight active:scale-95 border border-kitty-pinkSoft text-xs font-cute text-kitty-ink transition cursor-pointer';
+
+            dom.nextMonthQuickBtn.className = isNextMonth
+                ? 'px-3 py-1 rounded-full bg-kitty-bow text-white border border-kitty-bow text-xs font-cute shadow-xs transition cursor-pointer'
+                : 'px-3 py-1 rounded-full bg-white hover:bg-kitty-pinkLight active:scale-95 border border-kitty-pinkSoft text-xs font-cute text-kitty-ink transition cursor-pointer';
+
+            // 날짜별 할 일 통계 맵 생성 (캘린더 도장/점 표시용)
+            const dayStats = {};
+            state.todos.forEach((todo) => {
+                if (!dayStats[todo.date]) {
+                    dayStats[todo.date] = { total: 0, completed: 0 };
+                }
+                dayStats[todo.date].total += 1;
+                if (todo.completed) dayStats[todo.date].completed += 1;
+            });
+
+            const firstDayOfWeek = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            dom.calendarGrid.innerHTML = '';
+
+            // 첫째 날 앞쪽 빈 칸 채우기
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'min-h-[44px]';
+                dom.calendarGrid.appendChild(emptyCell);
+            }
+
+            // 1일 ~ 말일 버튼 생성
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(year, month, day);
+                const dateKey = formatDateKey(dateObj);
+                const dayOfWeek = dateObj.getDay();
+                const isToday = dateKey === TODAY_KEY;
+                const isSelected = dateKey === state.selectedDate;
+                const stat = dayStats[dateKey];
+                const hasTodos = stat && stat.total > 0;
+                const allDone = hasTodos && stat.completed === stat.total;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('aria-label', `${month + 1}월 ${day}일 선택`);
+
+                // 날짜 상태별 파스텔 스타일 적용
+                let stateClass = 'bg-white hover:bg-kitty-pinkLight/70 text-kitty-ink border-transparent';
+                if (dayOfWeek === 0) stateClass = 'bg-white hover:bg-kitty-pinkLight/70 text-kitty-bow border-transparent';
+                if (dayOfWeek === 6) stateClass = 'bg-white hover:bg-kitty-pinkLight/70 text-sky-500 border-transparent';
+
+                if (isToday && !isSelected) {
+                    stateClass = 'bg-kitty-cream hover:bg-kitty-pinkLight text-kitty-ink border-kitty-yellow ring-2 ring-kitty-yellow/60';
+                }
+                if (isSelected) {
+                    stateClass = 'bg-kitty-bow text-white border-kitty-bow shadow-md scale-[1.04]';
+                }
+
+                btn.className = `relative min-h-[44px] sm:min-h-[46px] rounded-2xl border-2 flex flex-col items-center justify-center py-1 transition active:scale-95 cursor-pointer ${stateClass}`;
+
+                const numSpan = document.createElement('span');
+                numSpan.className = 'font-cute text-sm leading-none';
+                numSpan.textContent = String(day);
+                btn.appendChild(numSpan);
+
+                // 할 일 유무 / 완료 리본 도장 표시
+                const markerSpan = document.createElement('span');
+                markerSpan.className = 'h-3.5 mt-0.5 flex items-center justify-center gap-0.5 leading-none';
+                if (allDone) {
+                    markerSpan.innerHTML = '<span class="text-[11px]">🎀</span>';
+                } else if (hasTodos) {
+                    const dotCount = Math.min(stat.total, 3);
+                    const dotColor = isSelected ? 'bg-white' : 'bg-kitty-pink';
+                    for (let d = 0; d < dotCount; d++) {
+                        const dot = document.createElement('span');
+                        dot.className = `w-1.5 h-1.5 rounded-full ${dotColor}`;
+                        markerSpan.appendChild(dot);
+                    }
+                }
+                btn.appendChild(markerSpan);
+
+                btn.addEventListener('click', () => selectDate(dateKey));
+                dom.calendarGrid.appendChild(btn);
+            }
+        }
+
+        /**
+         * 현재 캘린더에서 보고 있는 달의 월간 계획 리스트 렌더링
+         */
+        function renderMonthlyPlans() {
+            const monthKey = formatMonthKey(state.viewYear, state.viewMonth);
+            const plans = state.monthlyPlans[monthKey] || [];
+            const monthNum = state.viewMonth + 1;
+
+            dom.monthlyPlanTitle.innerHTML = `<span>🗓️</span> ${monthNum}월에 하고 싶은 일`;
+            dom.monthlyPlanCount.textContent = `${plans.length}개`;
+            dom.monthlyPlanInput.placeholder = `${monthNum}월에 하고 싶은 일을 적어보세요 🌸`;
+
+            dom.monthlyPlanList.innerHTML = '';
+
+            if (plans.length === 0) {
+                dom.monthlyPlanEmpty.classList.remove('hidden');
+                dom.monthlyPlanEmpty.textContent = `아직 ${monthNum}월 계획이 없어요! 재미있는 계획을 적어볼까요? ✨`;
+                return;
+            }
+
+            dom.monthlyPlanEmpty.classList.add('hidden');
+
+            plans.forEach((plan) => {
+                const li = document.createElement('li');
+                li.className = plan.completed
+                    ? 'flex items-center gap-2 bg-kitty-bg/80 border border-kitty-pinkLight rounded-xl px-2.5 py-2 transition'
+                    : 'flex items-center gap-2 bg-white border border-kitty-pinkSoft/70 rounded-xl px-2.5 py-2 shadow-2xs transition';
+
+                const checkBtn = document.createElement('button');
+                checkBtn.type = 'button';
+                checkBtn.setAttribute('aria-label', plan.completed ? '월간 계획 완료 취소' : '월간 계획 완료');
+                checkBtn.className = plan.completed
+                    ? 'w-6 h-6 shrink-0 rounded-full bg-kitty-bow text-white flex items-center justify-center text-xs cursor-pointer'
+                    : 'w-6 h-6 shrink-0 rounded-full bg-white border-2 border-kitty-pink hover:bg-kitty-pinkLight flex items-center justify-center cursor-pointer';
+                checkBtn.textContent = plan.completed ? '🎀' : '';
+                checkBtn.addEventListener('click', () => toggleMonthlyPlan(plan.id));
+
+                const textBtn = document.createElement('button');
+                textBtn.type = 'button';
+                textBtn.className = plan.completed
+                    ? 'flex-1 min-w-0 text-left text-xs sm:text-sm text-kitty-muted line-through break-words cursor-pointer'
+                    : 'flex-1 min-w-0 text-left text-xs sm:text-sm text-kitty-ink font-medium break-words cursor-pointer';
+                textBtn.textContent = plan.text;
+                textBtn.addEventListener('click', () => toggleMonthlyPlan(plan.id));
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.setAttribute('aria-label', '월간 계획 삭제');
+                delBtn.className = 'w-6 h-6 shrink-0 rounded-lg text-kitty-muted hover:bg-kitty-pinkLight hover:text-kitty-bow flex items-center justify-center text-xs font-bold transition cursor-pointer';
+                delBtn.textContent = '✕';
+                delBtn.addEventListener('click', () => deleteMonthlyPlan(plan.id));
+
+                li.appendChild(checkBtn);
+                li.appendChild(textBtn);
+                li.appendChild(delBtn);
+                dom.monthlyPlanList.appendChild(li);
+            });
+        }
+
+        /**
+         * 상단 진행률 바, 선택한 날짜 제목, 필터 탭, 완료 배너 렌더링
+         */
+        function renderStatusAndTabs() {
+            const dayTodos = getTodosForDate(state.selectedDate);
+            const total = dayTodos.length;
+            const completed = dayTodos.filter((t) => t.completed).length;
+            const active = total - completed;
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+            // 선택한 날짜 헤더 및 뱃지 업데이트
+            const selDateObj = parseDateKey(state.selectedDate);
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const selMonth = selDateObj.getMonth() + 1;
+            const selDay = selDateObj.getDate();
+            const selDow = days[selDateObj.getDay()];
+
+            dom.selectedDateHeading.textContent = `📅 ${selMonth}월 ${selDay}일 (${selDow})의 할 일`;
+            dom.todoInput.placeholder = `${selMonth}월 ${selDay}일에 할 일을 적어볼까요? ✏️`;
+
+            if (state.selectedDate === TODAY_KEY) {
+                dom.selectedDateBadge.textContent = '오늘 🎀';
+                dom.selectedDateBadge.className = 'font-cute text-xs bg-kitty-bow text-white px-2.5 py-0.5 rounded-full';
+                dom.progressLabel.innerHTML = '<span>🎀</span> 오늘 모은 리본';
+            } else if (state.selectedDate > TODAY_KEY) {
+                dom.selectedDateBadge.textContent = '앞으로 할 일 ✨';
+                dom.selectedDateBadge.className = 'font-cute text-xs bg-kitty-pinkLight text-kitty-bow px-2.5 py-0.5 rounded-full';
+                dom.progressLabel.innerHTML = `<span>🎀</span> ${selMonth}월 ${selDay}일 리본`;
+            } else {
+                dom.selectedDateBadge.textContent = '지난 기록 🌸';
+                dom.selectedDateBadge.className = 'font-cute text-xs bg-kitty-bg border border-kitty-pinkSoft text-kitty-muted px-2.5 py-0.5 rounded-full';
+                dom.progressLabel.innerHTML = `<span>🎀</span> ${selMonth}월 ${selDay}일 리본`;
+            }
+
+            dom.progressText.textContent = `${completed} / ${total} 완료 (${percent}%)`;
+            dom.progressBar.style.width = `${percent}%`;
+
+            // 모두 완료 배너
+            if (total > 0 && completed === total) {
+                dom.allDoneBanner.classList.remove('hidden');
+            } else {
+                dom.allDoneBanner.classList.add('hidden');
+            }
+
+            // 완료한 일 비우기 버튼 표시 여부
+            if (completed > 0) {
+                dom.clearCompletedBtn.classList.remove('hidden');
+            } else {
+                dom.clearCompletedBtn.classList.add('hidden');
+            }
+
+            // 필터 탭 스타일 및 숫자 뱃지 업데이트
+            const counts = { all: total, active, completed };
+            dom.filterBtns.forEach((btn) => {
+                const filterKey = btn.dataset.filter;
+                const badge = btn.querySelector('.count-badge');
+                if (badge) badge.textContent = counts[filterKey];
+
+                if (state.filter === filterKey) {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl font-cute text-sm transition cursor-pointer bg-kitty-bow text-white shadow-sm';
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl font-cute text-sm transition cursor-pointer text-kitty-muted hover:text-kitty-ink hover:bg-white/70';
+                }
+            });
+
+            // 주인 이름 및 소리 버튼 업데이트
+            dom.ownerNameDisplay.textContent = state.ownerName;
+            dom.soundToggleBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+        }
+
+        /**
+         * 할 일 목록 렌더링 (드래그 앤 드롭 & 버튼 이동 이벤트 포함)
+         */
+        function renderTodoList() {
+            const visibleTodos = getFilteredTodos();
+            const dayTodos = getTodosForDate(state.selectedDate);
+            dom.todoList.innerHTML = '';
+
+            if (visibleTodos.length === 0) {
+                dom.emptyState.classList.remove('hidden');
+                if (state.filter === 'completed') {
+                    dom.emptyStateTitle.textContent = '아직 완료한 일이 없어요!';
+                    dom.emptyStateDesc.textContent = '할 일을 끝내고 동그라미를 눌러 체크해 보세요 🎀';
+                } else if (state.filter === 'active' && dayTodos.length > 0) {
+                    dom.emptyStateTitle.textContent = '남은 할 일이 하나도 없어요!';
+                    dom.emptyStateDesc.textContent = '정말 대단해요! 이제 신나게 놀아볼까요? 🎉';
+                } else {
+                    dom.emptyStateTitle.textContent = '이날은 아직 할 일이 없어요!';
+                    dom.emptyStateDesc.textContent = '위 칸에 하고 싶은 일을 예쁘게 적어보세요 🎀';
+                }
+                return;
+            }
+
+            dom.emptyState.classList.add('hidden');
+
+            visibleTodos.forEach((todo, index) => {
+                const li = document.createElement('li');
+                li.dataset.id = todo.id;
+                li.draggable = true;
+
+                // 완료 여부에 따른 파스텔 카드 스타일
+                const baseCardClass = todo.completed
+                    ? 'group flex items-center gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-2xl border-2 border-kitty-pinkLight bg-kitty-bg/80 transition-all duration-200'
+                    : 'group flex items-center gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-2xl border-2 border-kitty-pinkSoft/70 bg-white hover:border-kitty-pink hover:shadow-[0_6px_15px_rgba(255,133,162,0.16)] transition-all duration-200';
+                li.className = baseCardClass;
+
+                // --- 드래그 앤 드롭 이벤트 (PC/데스크톱) ---
+                li.addEventListener('dragstart', (e) => {
+                    state.draggedId = todo.id;
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', todo.id);
+                    setTimeout(() => {
+                        li.classList.add('opacity-40', 'scale-95');
+                    }, 0);
+                });
+
+                li.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (state.draggedId && state.draggedId !== todo.id) {
+                        li.classList.add('border-kitty-bow', 'bg-kitty-pinkLight/40');
+                    }
+                });
+
+                li.addEventListener('dragleave', () => {
+                    li.classList.remove('border-kitty-bow', 'bg-kitty-pinkLight/40');
+                });
+
+                li.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    li.classList.remove('border-kitty-bow', 'bg-kitty-pinkLight/40');
+                    const sourceId = state.draggedId || e.dataTransfer.getData('text/plain');
+                    reorderByDrag(sourceId, todo.id);
+                });
+
+                li.addEventListener('dragend', () => {
+                    state.draggedId = null;
+                    li.classList.remove('opacity-40', 'scale-95', 'border-kitty-bow', 'bg-kitty-pinkLight/40');
+                });
+
+                // 1) 드래그 핸들 표시 (시각적 안내)
+                const dragHandle = document.createElement('span');
+                dragHandle.className = 'hidden sm:flex text-kitty-pinkSoft group-hover:text-kitty-pink cursor-grab active:cursor-grabbing select-none text-sm px-0.5';
+                dragHandle.title = '끌어서 순서 바꾸기';
+                dragHandle.textContent = '⋮⋮';
+
+                // 2) 커스텀 체크박스 버튼 (터치하기 편한 넉넉한 크기)
+                const checkBtn = document.createElement('button');
+                checkBtn.type = 'button';
+                checkBtn.setAttribute('aria-label', todo.completed ? '완료 취소' : '할 일 완료');
+                checkBtn.className = todo.completed
+                    ? 'w-8 h-8 shrink-0 rounded-full bg-kitty-bow border-2 border-kitty-bow text-white flex items-center justify-center shadow-sm active:scale-90 transition cursor-pointer text-sm'
+                    : 'w-8 h-8 shrink-0 rounded-full bg-white hover:bg-kitty-pinkLight border-2 border-kitty-pink flex items-center justify-center active:scale-90 transition cursor-pointer';
+                checkBtn.innerHTML = todo.completed ? '🎀' : '';
+                checkBtn.addEventListener('click', () => toggleTodo(todo.id));
+
+                // 3) 스티커 + 할 일 내용 (클릭해도 체크되도록 편의성 강화)
+                const contentBtn = document.createElement('button');
+                contentBtn.type = 'button';
+                contentBtn.className = 'flex-1 min-w-0 text-left flex items-center gap-2 py-1 cursor-pointer focus:outline-none';
+                contentBtn.addEventListener('click', () => toggleTodo(todo.id));
+
+                const stickerSpan = document.createElement('span');
+                stickerSpan.className = `text-xl shrink-0 transition ${todo.completed ? 'opacity-60 grayscale-[30%]' : ''}`;
+                stickerSpan.textContent = todo.sticker || '🎀';
+
+                const textSpan = document.createElement('span');
+                textSpan.className = todo.completed
+                    ? 'font-medium text-sm sm:text-base text-kitty-muted line-through break-words'
+                    : 'font-medium text-sm sm:text-base text-kitty-ink break-words';
+                textSpan.textContent = todo.text;
+
+                contentBtn.appendChild(stickerSpan);
+                contentBtn.appendChild(textSpan);
+
+                // 4) 순서 이동(위/아래) 및 삭제 버튼 그룹
+                const actionsDiv = document.createElement('div');
+                actionsDiv.className = 'flex items-center gap-1 shrink-0';
+
+                // 위로 이동 버튼
+                const upBtn = document.createElement('button');
+                upBtn.type = 'button';
+                upBtn.setAttribute('aria-label', '위로 이동');
+                upBtn.title = '위로 옮기기';
+                upBtn.disabled = index === 0;
+                upBtn.className = index === 0
+                    ? 'w-8 h-8 rounded-xl bg-kitty-bg text-kitty-pinkSoft/60 flex items-center justify-center text-xs cursor-not-allowed'
+                    : 'w-8 h-8 rounded-xl bg-kitty-bg hover:bg-kitty-pinkLight text-kitty-ink active:scale-90 transition flex items-center justify-center text-xs cursor-pointer';
+                upBtn.innerHTML = '▲';
+                upBtn.addEventListener('click', () => moveTodoStep(todo.id, -1));
+
+                // 아래로 이동 버튼
+                const downBtn = document.createElement('button');
+                downBtn.type = 'button';
+                downBtn.setAttribute('aria-label', '아래로 이동');
+                downBtn.title = '아래로 옮기기';
+                downBtn.disabled = index === visibleTodos.length - 1;
+                downBtn.className = index === visibleTodos.length - 1
+                    ? 'w-8 h-8 rounded-xl bg-kitty-bg text-kitty-pinkSoft/60 flex items-center justify-center text-xs cursor-not-allowed'
+                    : 'w-8 h-8 rounded-xl bg-kitty-bg hover:bg-kitty-pinkLight text-kitty-ink active:scale-90 transition flex items-center justify-center text-xs cursor-pointer';
+                downBtn.innerHTML = '▼';
+                downBtn.addEventListener('click', () => moveTodoStep(todo.id, 1));
+
+                // 삭제 버튼
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.setAttribute('aria-label', '할 일 삭제');
+                delBtn.title = '삭제하기';
+                delBtn.className = 'w-8 h-8 rounded-xl bg-kitty-pinkLight/60 hover:bg-kitty-bow text-kitty-bow hover:text-white active:scale-90 transition flex items-center justify-center text-sm font-bold cursor-pointer ml-0.5';
+                delBtn.innerHTML = '✕';
+                delBtn.addEventListener('click', () => deleteTodo(todo.id));
+
+                actionsDiv.appendChild(upBtn);
+                actionsDiv.appendChild(downBtn);
+                actionsDiv.appendChild(delBtn);
+
+                li.appendChild(dragHandle);
+                li.appendChild(checkBtn);
+                li.appendChild(contentBtn);
+                li.appendChild(actionsDiv);
+
+                dom.todoList.appendChild(li);
+            });
+        }
+
+        /**
+         * 전체 UI 일괄 갱신
+         */
+        function renderAll() {
+            renderCalendar();
+            renderMonthlyPlans();
+            renderStatusAndTabs();
+            renderTodoList();
+        }
+
+        // ==========================================
+        // 9. 이벤트 리스너 연결
+        // ==========================================
+        function bindEvents() {
+            // 캘린더 월 이동 & 빠른 이동 버튼
+            dom.prevMonthBtn.addEventListener('click', () => changeCalendarMonth(-1));
+            dom.nextMonthBtn.addEventListener('click', () => changeCalendarMonth(1));
+
+            dom.thisMonthBtn.addEventListener('click', () => {
+                selectDate(TODAY_KEY);
+            });
+
+            dom.nextMonthQuickBtn.addEventListener('click', () => {
+                const nextFirst = new Date(TODAY_DATE.getFullYear(), TODAY_DATE.getMonth() + 1, 1);
+                selectDate(formatDateKey(nextFirst));
+            });
+
+            dom.jumpTodayBtn.addEventListener('click', () => {
+                selectDate(TODAY_KEY);
+            });
+
+            // 월간 계획 추가 폼 제출
+            dom.monthlyPlanForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                addMonthlyPlan(dom.monthlyPlanInput.value);
+                dom.monthlyPlanInput.value = '';
+                dom.monthlyPlanInput.focus();
+            });
+
+            // 할 일 추가 폼 제출
+            dom.todoForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                addTodo(dom.todoInput.value);
+                dom.todoInput.value = '';
+                dom.todoInput.focus();
+            });
+
+            // 키티 마스코트 클릭 시 귀엽게 인사
+            dom.kittyMascotBtn.addEventListener('click', () => {
+                playSound('kitty');
+                cheerKitty('greeting', true);
+            });
+
+            // 필터 탭 전환
+            dom.filterBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.filter = btn.dataset.filter;
+                    renderAll();
+                    playSound('move');
+                });
+            });
+
+            // 효과음 켜기/끄기
+            dom.soundToggleBtn.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                saveToStorage();
+                renderStatusAndTabs();
+                if (state.soundEnabled) {
+                    playSound('kitty');
+                }
+            });
+
+            // 되돌리기 버튼
+            dom.undoBtn.addEventListener('click', undoDelete);
+
+            // 이름 꾸미기 모달 열기/닫기/저장
+            dom.editNameBtn.addEventListener('click', () => {
+                dom.nameInput.value = state.ownerName;
+                dom.nameModal.classList.remove('hidden');
+                dom.nameModal.classList.add('flex');
+                setTimeout(() => dom.nameInput.focus(), 50);
+            });
+
+            const closeNameModal = () => {
+                dom.nameModal.classList.add('hidden');
+                dom.nameModal.classList.remove('flex');
+            };
+
+            dom.cancelNameBtn.addEventListener('click', closeNameModal);
+            dom.nameModal.addEventListener('click', (e) => {
+                if (e.target === dom.nameModal) closeNameModal();
+            });
+
+            dom.nameModalForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const newName = dom.nameInput.value.trim();
+                if (newName) {
+                    state.ownerName = newName;
+                    saveToStorage();
+                    renderStatusAndTabs();
+                    playSound('check');
+                    cheerKitty('greeting', true);
+                }
+                closeNameModal();
+            });
+
+            // 완료한 일 비우기 모달 열기/닫기/확인
+            dom.clearCompletedBtn.addEventListener('click', () => {
+                dom.clearModal.classList.remove('hidden');
+                dom.clearModal.classList.add('flex');
+            });
+
+            const closeClearModal = () => {
+                dom.clearModal.classList.add('hidden');
+                dom.clearModal.classList.remove('flex');
+            };
+
+            dom.cancelClearBtn.addEventListener('click', closeClearModal);
+            dom.clearModal.addEventListener('click', (e) => {
+                if (e.target === dom.clearModal) closeClearModal();
+            });
+
+            dom.confirmClearBtn.addEventListener('click', () => {
+                // 현재 선택된 날짜에서 완료된 할 일만 정리 (다른 날짜의 기록은 보존)
+                state.todos = state.todos.filter((t) => !(t.date === state.selectedDate && t.completed));
+                saveToStorage();
+                renderAll();
+                playSound('delete');
+                closeClearModal();
+            });
+
+            // 창 크기 변경 시 축하 캔버스 크기 동기화
+            window.addEventListener('resize', resizeConfettiCanvas);
+        }
+
+        // ==========================================
+        // 10. 앱 초기 실행
+        // ==========================================
+        function initApp() {
+            try {
+                loadFromStorage();
+                renderTodayDate();
+                renderStickerPicker();
+                renderAll();
+                bindEvents();
+                resizeConfettiCanvas();
+            } catch (error) {
+                console.error('앱 초기화 중 오류가 발생했습니다:', error);
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
